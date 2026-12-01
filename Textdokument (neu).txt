@@ -1,0 +1,30 @@
+create table copos_imported_files
+(
+    IMPID         NUMBER(12, 0) NOT NULL PRIMARY KEY
+,   DATEINAME     VARCHAR2(256) NOT NULL -- ohne Verzeichnis
+,   DATEIDATUM    DATE          NOT NULL
+,   DATEIGROESSE  NUMBER(12)    NOT NULL
+,   IMPORTIERT_AM DATE          NOT NULL
+,   IMPORT_USER   VARCHAR2(50)  NOT NULL
+,   IMPORT_PCID   VARCHAR2(50)
+); -- copos_imported_files
+
+create table copos
+(
+    IMPID         NUMBER(12, 0) NOT NULL    
+,   KdNr          varchar2(25)
+,   FilialNr      varchar2(25)
+,   RgNr          varchar2(64)
+,   RgDatum       date
+,   RgPosBez      varchar2(256)
+,   Anzahl        number
+,   Preis         number
+,   Netto         number(12, 2)
+,   MwstSatz      number(4, 2)
+,   MwstBetrag    number
+,   BruttoBetrag  number
+,   Gruppierung   number(2, 0)
+
+,   ark           varchar2(4) -- Ermittelt mit: Copos_UpdateArk
+,   bankbuchungsdatum date -- Ermittelt mit : Copos_UpdateBbd
+); --copos
