@@ -1,0 +1,111 @@
+<p id="bkmrk-dokumentation-am-16%3A">Dokumentation am 16:03:2026?</p>
+<p id="bkmrk-eingabeformat"><strong>Eingabeformat</strong></p>
+<p id="bkmrk-csv-mit-semikolon-al">CSV mit Semikolon als Trennzeichen. Datei enth&auml;lt Titelzeile. Diese &uuml;berlesen.</p>
+<pre id="bkmrk-kundennummer%3Bfilialn"><code class="language-">Kundennummer;Filialnummer;Rechnungsnummer;Rechnungsdatum;Rechnungsposition Bezeichnung;Anzahl;Preis;Netto Betrag;MWSt.-Satz;MWSt.-Betrag;Brutto Betrag;Gruppierungsmerkmal
+1105648142;2011001;4727900001/3/24-10/287;2024-11-04;Miete;59,000000;9,000000;531,00;0,19;100,8900;631,8900;1
+1105648142;2011001;4727900001/3/24-10/287;2024-11-04;Transaktionen Debitkarten (Maestro/VPay);221,000000;0,006000;1,33;0,19;0,2527;1,5827;2
+1105648142;2011001;4727900001/3/24-10/287;2024-11-04;Transaktionen ec-offline;453,000000;0,006000;2,72;0,19;0,5168;3,2368;2
+1105648142;2011001;4727900001/3/24-10/287;2024-11-04;Transaktionen ec-online ;11453,000000;0,006000;68,72;0,19;13,0568;81,7768;2
+</code></pre>
+<p id="bkmrk-die-letzten-vier-zif">Die letzten vier Ziffern der Filialnummer entsprechen der ARK-Nummer.</p>
+<p id="bkmrk-%C2%A0">Die verschiedenen Ein/Ausgabeverzeichnisse und die Dateimaske findet man in der Tabelle EPAY_AUTOIMPORT_PFADE unter dem Namen&nbsp;<span style="color: rgb(186,55,42);">COPOS</span>.</p>
+<p id="bkmrk-programmablauf"><strong>Programmablauf</strong></p>
+<p id="bkmrk-1.-datei-auswerten2.">1. Datei auswerten<br>2. Stammdatenpr&uuml;fung (s. u.)<br>3. Daten in Tabellen schreiben<br>4. Ark und Bankbuchungsdatum aktualisieren mit pkg_epay.copos_updateark bzw. pkg_epay.copos_updatebbd;<br>5. Plandatei erstellen<br>6: Datei in die verschiedenen Verzeichnisse kopieren/verschieben.<br><br></p>
+<p id="bkmrk-tabellenstruktur"><strong>Tabellenstruktur</strong></p>
+<pre id="bkmrk-create-table-copos_i"><code class="language-sql">create table copos_imported_files
+(
+    IMPID         NUMBER(12, 0) NOT NULL PRIMARY KEY
+,   DATEINAME     VARCHAR2(256) NOT NULL -- ohne Verzeichnis
+,   DATEIDATUM    DATE          NOT NULL
+,   DATEIGROESSE  NUMBER(12)    NOT NULL
+,   IMPORTIERT_AM DATE          NOT NULL
+,   IMPORT_USER   VARCHAR2(50)  NOT NULL
+,   IMPORT_PCID   VARCHAR2(50)
+); -- copos_imported_files
+
+create table copos
+(
+    IMPID         NUMBER(12, 0) NOT NULL    
+,   KdNr          varchar2(25)
+,   FilialNr      varchar2(25)
+,   RgNr          varchar2(64)
+,   RgDatum       date
+,   RgPosBez      varchar2(256)
+,   Anzahl        number
+,   Preis         number
+,   Netto         number(12, 2)
+,   MwstSatz      number(4, 2)
+,   MwstBetrag    number
+,   BruttoBetrag  number
+,   Gruppierung   number(2, 0)
+
+,   ark           varchar2(4) -- Ermittelt mit: pkg_epay.Copos_UpdateArk
+,   bankbuchungsdatum date -- Ermittelt mit : pkg_epay.Copos_UpdateBbd
+); --copos</code></pre>
+<p id="bkmrk-%C2%A0-1">Die Bezeichnung der Tabellenspalten entspricht den Spaltennamen in der Copos-Datei</p>
+<p id="bkmrk-prozeduren%3F">Prozeduren?</p>
+<p id="bkmrk-auto-importer-konfig">Auto-Importer Konfiguration</p>
+<p id="bkmrk-code%3A"><strong>Regul&auml;rer Ausdruck zur Kontrolle des korrekten Satzaufbaus</strong></p>
+<pre id="bkmrk-%5E-%28%3F%3Ckdnr%3E%28%5Cd%2B%29%29%3B-%28%3F"><code class="language-sql">^
+(?&lt;KdNr&gt;(\d+));
+(?&lt;FilialNr&gt;(\d{4,}));
+(?&lt;RgNr&gt;([\d/-]+));
+(?&lt;RgDatum&gt;(\d\d\d\d\D\d\d\D\d\d));
+(?&lt;RgPosBez&gt;([^;]+));
+(?&lt;Anzahl&gt;([\d,]+));
+(?&lt;Preis&gt;([\d,]+));
+(?&lt;Netto&gt;([\d,]+));
+(?&lt;MwstSatz&gt;([\d,]+));
+(?&lt;MwstBetrag&gt;([\d,]+));
+(?&lt;BruttoBetrag&gt;([\d,]+));
+(?&lt;Gruppierung&gt;(\d+))
+$</code></pre>
+<p id="bkmrk-wenn-mindestens-eine">Wenn mindestens eine Zeile vorhanden ist, die nicht diesem Muster entspricht, Bearbeitung der Datei abbrechen und Meldung an den Benutzer.</p>
+<p id="bkmrk-%C2%A0-2"><strong>Pr&uuml;fungen</strong></p>
+<p id="bkmrk-die-ark-nummer%2C-die-">Die Ark-Nummer, die letzten vier Ziffern der Filialnummer in der 2. Spalte in der Datei, m&uuml;ssen im Feld ARK der Stammdatentabelle FIRMEN vorhanden sein. Falls nicht, Bearbeitung abbrechen.<br><br></p>
+<p id="bkmrk-plandatei"><strong>Plandatei</strong><br></p>
+<p id="bkmrk-die-ermittlung-der-p">Die Ermittlung der Planzahlen erfolgt je Datei durch die folgende Abfrage:<br></p>
+<pre id="bkmrk-select-ark%2C-bankbuch"><code class="language-sql">SELECT ark, bankbuchungsdatum bbd, sum_bruttobetrag FROM (  
+WITH g AS (  
+    SELECT bankbuchungsdatum, ark, gruppierung, rgnr  
+          ,ROUND(SUM(bruttobetrag), 2) betrag  
+    FROM  copos    
+    WHERE impid = :impid  
+    GROUP BY bankbuchungsdatum, ark, gruppierung, rgnr  
+)  
+SELECT bankbuchungsdatum, ark, SUM(betrag) sum_bruttobetrag  
+FROM g  
+GROUP BY ark, bankbuchungsdatum  
+)  
+ORDER BY 1, 2</code></pre>
+<p id="bkmrk-aufbau-der-plandatei">Aufbau der Plandatei<br></p>
+<pre id="bkmrk-%2F%2Ffn_inner-%3D-alles-a"><code class="language-c#">//fn_inner = Alles aus dem Dateinamen ab Jahresangabe bis zum Punkt
+//Beispiel:
+//Datei: report_aufteilung_rechnungen_globus_2026-0920261002-162136-008.csv
+//fn_inner = "2026-0920261002-162136-008"
+  
+ark = plandaten.Rows[r]["ark"].ToString();
+betrag = Convert.ToDouble(plandaten.Rows[r]["sum_bruttobetrag"]);
+bankbuchungsdatum = Convert.ToDateTime(plandaten.Rows[r]["bbd"]);
+ezv_azv = betrag &gt; 0 ? "AZV" : "EZV";
+line = string.Format("{0};{1};{2};{3};{4};{5:f};{6};{7:d};{8};{9};{10};{11};{12};{13};{14};{15};{16};{17};{18}",
+                    ezv_azv,   //0
+                    "COPOS",
+                    "0999HOL",
+                    "CBSBR07",
+                    "",
+                    Math.Abs(betrag), //5
+                    "EUR",
+                    bankbuchungsdatum,
+                    "COPOS" + " " + "report" + " " + fn_inner,
+                    "0", //9 
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    ark, //15
+                    "",
+                    "",
+                    "" //18
+                    );</code></pre>
